@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { modules, notifications as seedNotifications } from '../mocks/moduleData';
 import { ModuleRecord, NotificationItem, User } from '../types/models';
+import { isDemoEnabled, acceptsDemoCredentials } from './demoAccess';
 
 interface ChatMessage {
   id: string;
@@ -36,6 +37,8 @@ interface AppContextValue {
   sendMessage: (conversationId: string, text: string) => void;
   resetMockData: () => Promise<void>;
 }
+
+export const demoEnabled = isDemoEnabled(process.env.EXPO_PUBLIC_USE_MOCKS);
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 const sessionStorageKey = 'smartschool.user';
@@ -82,15 +85,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
 
   useEffect(() => {
-    hydrateApplication();
+    if (demoEnabled) void hydrateApplication();
+    else setReady(true);
   }, []);
 
   useEffect(() => {
-    if (!ready) {
+    if (!ready || !demoEnabled) {
       return;
     }
 
-    persistApplicationData();
+    void persistApplicationData().catch(() => notify('Demo changes could not be saved locally.'));
   }, [ready, records, notifications, messages]);
 
   async function hydrateApplication() {
@@ -100,8 +104,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         AsyncStorage.getItem(dataStorageKey),
       ]);
 
-      if (serializedUser) {
-        setUser(JSON.parse(serializedUser) as User);
+      if (serializedUser && (JSON.parse(serializedUser) as User).email === demoUser.email) {
+        setUser(demoUser);
       }
 
       if (serializedData) {
@@ -115,6 +119,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setNotifications(persistedData.notifications);
         setMessages(persistedData.messages);
       }
+    } catch {
+      setUser(null);
+      notify('Saved demo data could not be loaded. Please sign in again.');
     } finally {
       setReady(true);
     }
@@ -128,17 +135,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }
 
   async function login(email: string, password: string) {
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (
-      normalizedEmail !== 'admin@smartschool.demo' ||
-      password !== 'SmartSchool@2026'
-    ) {
+    if (!acceptsDemoCredentials(demoEnabled, email, password)) {
       return false;
     }
 
-    setUser(demoUser);
     await AsyncStorage.setItem(sessionStorageKey, JSON.stringify(demoUser));
+    setUser(demoUser);
     return true;
   }
 
