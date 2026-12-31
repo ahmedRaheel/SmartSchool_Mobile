@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AuthRequest, exchangeCodeAsync, Prompt, ResponseType } from 'expo-auth-session';
 import { StatusBar } from 'expo-status-bar';
 import { theme } from '../theme/theme';
 import { Actor, extractMetrics, getWorkspace, httpsBase, Metric, parseActor, unwrapResult } from './workspace';
+
+import { LiveCommunication, LiveRequest } from './LiveCommunication';
+import { canCommunicate } from './communication';
 
 const identity = httpsBase(process.env.EXPO_PUBLIC_IDENTITY_BASE_URL);
 const api = httpsBase(process.env.EXPO_PUBLIC_API_BASE_URL);
@@ -11,17 +14,22 @@ const clientId = 'smartschool-mobile';
 const redirectUri = 'smartschool://oauth/callback';
 type Session = { actor: Actor; accessToken: string; expiresAt: number };
 class SessionExpired extends Error {}
-async function getLive(path: string, token: string, signal: AbortSignal): Promise<unknown> {
+async function getLive(path: string, token: string, signal: AbortSignal, method: 'GET'|'POST'|'PATCH' = 'GET', body?: unknown): Promise<unknown> {
   if (!api || !path.startsWith('/') || path.startsWith('//')) throw new Error('School service has not been configured.');
   const response = await fetch(api + path, {
-    method: 'GET', headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+    method, headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', ...(body === undefined ? {} : {'Content-Type':'application/json'}) },
+    ...(body === undefined ? {} : {body:JSON.stringify(body)}),
     signal, redirect: 'error', cache: 'no-store'
   });
   if (response.status === 401) throw new SessionExpired('Your session has expired.');
   if (response.status === 403) throw new Error('Your account does not have access to this workspace.');
+  if (response.status === 400 || response.status === 409) throw new Error('The school service rejected this action. Review the current record.');
   if (response.status === 404) throw new Error('Ask your school administrator to link your account.');
   if (!response.ok) throw new Error('The school service is temporarily unavailable.');
-  return unwrapResult(await response.json());
+  if (response.status === 204) return null;
+  const value = await response.json();
+  if (value && value.isSuccess === true && !('value' in value)) return null;
+  return unwrapResult(value);
 }
 
 export function LiveApp() {
@@ -35,13 +43,19 @@ export function LiveApp() {
   // Tokens are intentionally memory-only; no access or refresh token is put into AsyncStorage.
   const workspace = session ? getWorkspace(session.actor) : null;
 
-  function signOut(message = '') {
+  const signOut = useCallback((message = '') => {
     currentRequest.current?.abort();
     setSession(null);
     setMetrics(null);
     setError(message);
     setRefreshing(false);
-  }
+  }, []);
+
+  const communicationRequest = useCallback<LiveRequest>(async (path, signal, method, body) => {
+    if (!session || Date.now() >= session.expiresAt) {signOut('Session expired. Please sign in again.'); throw new SessionExpired();}
+    try {return await getLive(path, session.accessToken, signal, method, body);}
+    catch (e) {if (e instanceof SessionExpired && !signal.aborted) signOut('Session expired. Please sign in again.'); throw e;}
+  }, [session, signOut]);
 
   async function signIn() {
     if (signingIn.current || !identity || !api || Platform.OS === 'web') return;
@@ -127,6 +141,7 @@ export function LiveApp() {
        {refreshing && <ActivityIndicator color={theme.colors.primary}/>}
        {metrics && <View style={styles.grid}>{metrics.map(metric => <View key={metric.label} style={styles.metric}><Text style={styles.muted}>{metric.label}</Text><Text style={styles.metricValue}>{metric.value === null ? '—' : metric.value.toLocaleString()}</Text></View>)}</View>}
        </>}
+      {api && canCommunicate(session.actor) && <LiveCommunication key={session.actor.userId+":"+session.actor.tenantId} actor={session.actor} accessToken={session.accessToken} apiBase={api} request={communicationRequest}/> }
     </>}
     {!!error && <View style={styles.card}><Text accessibilityRole="alert" style={styles.error}>{error}</Text></View>}
   </ScrollView></SafeAreaView>;
