@@ -6,8 +6,19 @@
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
-    "ios": {"supportsTablet": true, "bundleIdentifier": "com.smartschool.mobile"},
-    "android": {"package": "com.smartschool.mobile", "adaptiveIcon": {"backgroundColor": "#F4F7FB"}},
-    "web": {"bundler": "metro"}
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.smartschool.mobile"
+    },
+    "android": {
+      "package": "com.smartschool.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#F4F7FB"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "scheme": "smartschool"
   }
 }
