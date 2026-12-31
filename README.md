@@ -8,7 +8,9 @@ Dashboard, Students, Academics, Teachers, Examinations, Attendance, Finance, HR 
 
 Generic module records now support a real local lifecycle: create, search, open, edit, save, reopen and delete. Changes, notification read state and sent chat messages persist through app restarts using AsyncStorage.
 
-## Demo login
+## Demo login (explicit opt-in)
+
+Copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_USE_MOCKS=true` to enable the isolated demo. Without that flag, sign-in is intentionally unavailable; production OIDC and backend adapters are not implemented. Do not enter actual student or school data into demo mode.
 
 Email: `admin@smartschool.demo`
 Password: `SmartSchool@2026`
@@ -36,6 +38,6 @@ npx expo start --android
 
 or run `npx expo start` and scan the QR code with Expo Go.
 
-## Backend integration
+## Backend integration — release blocker
 
 The app remains decoupled from the backend. Replace the mock persistence implementation behind application state with SmartSchool .NET API adapters and IdentityServer/OIDC without rewriting presentation screens.
