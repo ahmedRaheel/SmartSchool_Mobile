@@ -10,7 +10,7 @@ Generic module records now support a real local lifecycle: create, search, open,
 
 ## Demo login (explicit opt-in)
 
-Copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_USE_MOCKS=true` to enable the isolated demo. Without that flag, sign-in is intentionally unavailable; production OIDC and backend adapters are not implemented. Do not enter actual student or school data into demo mode.
+Copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_USE_MOCKS=true` to enable the isolated demo. Without that flag, the app opens the native live workspace described below. Do not enter actual student or school data into demo mode.
 
 Email: `admin@smartschool.demo`
 Password: `SmartSchool@2026`
@@ -38,6 +38,13 @@ npx expo start --android
 
 or run `npx expo start` and scan the QR code with Expo Go.
 
-## Backend integration — release blocker
+## Live native workspace (Phase 2)
 
-The app remains decoupled from the backend. Replace the mock persistence implementation behind application state with SmartSchool .NET API adapters and IdentityServer/OIDC without rewriting presentation screens.
+Set `EXPO_PUBLIC_USE_MOCKS=false`, `EXPO_PUBLIC_IDENTITY_BASE_URL` to the real HTTPS Duende issuer, and `EXPO_PUBLIC_API_BASE_URL` to the real HTTPS API URL ending in `/api`.
+The native Android/iOS build uses the registered public `smartschool-mobile` authorization-code client with PKCE and redirect `smartschool://oauth/callback`. Verify the persisted client registration matches the configured redirect before testing. Use a custom development or installed app build (not Expo Go). Live web login is intentionally unavailable in this native app; use SmartSchool React.
+
+Backend profile authorization increment must be deployed first: `GET /api/profiles/me` verifies bearer identity and exposes authorized actor identifiers. The mobile workspace uses only this server response with existing read endpoints for school administrators/principals, parents, students, teachers, drivers and examiners. Account roles without a supported dashboard are clearly marked unavailable. Password-change-required and impersonated accounts cannot enter the workspace. No demo screen or write path is mounted in live mode.
+
+Tokens are intentionally memory-only; closing the app or token expiration requires sign-in again. Local sign-out clears app session; subsequent login explicitly requests authentication rather than silently reusing prior browser SSO. Full provider end-session and secure refresh rotation, role-specific writes, push notifications, live communication, device validation and release certification remain follow-up work.
+
+Run `npm ci`, `npm run typecheck`, `node --test tests/*.test.mjs` with Node 24, and `npx expo install --check`. Sign-in and data authorization require an approved test deployment and real device/emulator; do not use actual student data in the demo.

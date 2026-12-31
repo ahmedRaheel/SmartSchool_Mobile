@@ -42,6 +42,7 @@ export function RecordDetailScreen({
   }
 
   function handleSave() {
+    if (!record) return;
     updateRecord(moduleKey, {
       ...record,
       title: title.trim(),
@@ -56,13 +57,15 @@ export function RecordDetailScreen({
   }
 
   function confirmDelete() {
+    if (!record) return;
+    const id = record.id;
     Alert.alert('Delete record?', 'This removes the record from the local mock database.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
-          deleteRecord(moduleKey, record.id);
+          deleteRecord(moduleKey, id);
           notify('Record deleted.');
           navigation.goBack();
         },
